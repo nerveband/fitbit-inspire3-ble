@@ -22,7 +22,9 @@ Last confirmed state, December 2026. Repo `nerveband/fitbit-inspire3-ble`, branc
 | Health Connect | measured, `docs/15` |
 
 One sentence: live data is solved on the Mac, history is solved through the phone's own
-database, and the only things left are a CoAP query variant and optional nice to haves.
+database, the CoAP surface and the key store are fully swept, and what is left is one
+operational question (how a peer gets back into mobile data mode after a demotion) plus
+optional nice to haves.
 
 ## Thread 1: `sync/dump?t=primary` and `t=sc` (closed)
 
@@ -66,20 +68,18 @@ python3 tools/export_phone_data.py --db databases/accounts/2/cca-storage --out l
 
 Export into `local/`, never into git. Details and the type map are in `docs/16`.
 
-## Thread 4: the archive envelope key (optional)
+## Thread 4: the archive envelope key (closed, kill criterion met)
 
 The dump ciphertext is a second key, not the transport key. The plaintext already sits on
-the phone in `cca-storage`, so this thread is only interesting for reading the tracker's
-archive without a phone. Details in `docs/11`.
+the phone in `cca-storage`, so this thread was only interesting for reading the tracker's
+archive without a phone.
 
-1. Dump **every** entry in the phone's BKS key store, not just the mobile data key.
-2. Test each against a captured dump:
-
-```
-python3 tools/try_dump_key.py local/dump.raw local/dump2.raw --key-file candidate.bin
-```
-
-**Kill criterion.** If the store holds one key, and no candidate scores a hit, stop.
+Measured closure, December 2026: the phone's BKS store holds exactly two entries, the
+device record's primary and secondary keys (`qjk.java` writes both). Both were tested with
+`tools/try_dump_key.py` against the plain, `t=app`, `t=pair`, `t=configSync` and `t=dksync`
+dumps in ECB, CBC and CTR modes. No hit on any body. The envelope key is not in the app's
+store. The remaining candidates are the firmware image or a decoded backend reply, and the
+practical route stays `cca-storage` (see `docs/11`).
 
 ## Thread 5: iPhone takeover (needs the user's go ahead)
 
@@ -87,14 +87,28 @@ The iPhone is bonded. Whether its Google Health app can take the live link after
 has bonded was never tested. The user turned iPhone Bluetooth off by choice; ask before
 changing it. Do not factory reset or unpair the Inspire 3, since that rotates the key.
 
+## Thread 6: bootstrap demotion recovery (open, needs the user)
+
+Measured December 2026: a wrong key test demoted the Mac. The tracker then offered
+`BOOTSTRAP` on every connect for over ten minutes, across several successful bootstrap
+sessions, and did not revert on its own. A bootstrap session can still pull the encrypted
+archive, but the 1 Hz live feed needs the mobile data key, so the live feed is down until
+the `MD-` offer comes back.
+
+What restores it is untested. Candidates, in order of likelihood: a sync from the paired
+phone (turn Android Bluetooth on and let Google Health connect), a tracker restart, or a
+long timeout. The first two need the user, so ask. Do not unpair or factory reset.
+
 ## Gotchas that cost time
 
 1. The tracker **stops advertising** after roughly fifteen to twenty connect and abort cycles.
    A tap or movement brings it back. Batch work into one session, which is why sweep mode exists.
 2. After a host drops the link, the tracker takes **about 30 seconds** to re-advertise.
 3. The macOS peripheral UUID **rotates**; the advertised `id=` field is the stable identity.
-4. The tracker chooses its **PSK identity** per peer state, and both `BOOTSTRAP` and
-   `MD-<id>-<expiry>` were seen in the same hour.
+4. The tracker chooses its **PSK identity** per peer state. Measured: one failed mobile
+   data handshake (wrong key under the offered key id) demotes that peer to `BOOTSTRAP`,
+   and the demotion held across several successful bootstrap sessions and minutes. Do not
+   test a wrong key against a live binding. Recovery is `docs/9` item 8.
 5. The reader **segfaults on exit**. Harmless, output is complete, exit code 139.
 6. The reader prints `Saved 0 bytes` before a sweep finishes. Check the file size afterwards.
 7. Launch the reader through `open -n -W ... --args` so macOS grants Bluetooth.

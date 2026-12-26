@@ -48,14 +48,24 @@ From the decompiled app, version 5.12.1.
 | Location | the app's private files directory | `Context.getFilesDir` |
 | Entry alias | the key id as a decimal string | `pbz.java:54`, `b` method |
 | Entry value | a `SecretKey`, no certificate chain | `pbz.java:54`, `setKeyEntry(alias, key, password, null)` |
-| Password | `Settings.Secure android_id` plus the mobile data instance id plus `Process.myUid()` | `xjl.java:93` |
+| Password | the app's `ANDROID_ID` (on Android 8+ that is the per app ssaid, not the shell's `settings get` value), plus the mobile data instance id, plus `Process.myUid()`; when the `mobileDataInstanceId` pref is absent the app uses the uid string | `xjl.java:93`, `qvn.g()` |
 
-That password recipe is the weak point, and it is the reason root helps. `android_id` is
-readable, the instance id is in app storage, the uid is a small number. None of it is in
+That password recipe is the weak point, and it is the reason root helps. The per app
+ssaid is readable from `/data/system/users/0/settings_ssaid.xml` as root, the instance id
+is in app storage or defaults to the uid, and the uid is a small number. None of it is in
 hardware. A BKS file with a known password opens with any Java key store library.
+`tools/extract_mobile_data_key.py` does all of it in one run.
 
 The store is filled from the device record the app already caches from the cloud:
-`user/-/devices/device/<id>` returns a `keys` array, and the app writes each entry by id.
+`user/-/devices/device/<id>` returns a `keys` object with a `primaryKey` and a
+`secondaryKey`, each a base64 key plus a numeric key id, and the app writes both entries by
+id (`qjk.java`, case 6, in 5.14.1). When a sync hits a missing key error, the app re-runs
+that write from the cached record and retries (`qkj.java`). So provisioning happens on
+demand during the first sync, not at the BLE pairing step.
+
+Measured on a rooted phone, 5.14.1: the store held exactly two entries, matching the device
+record's primary and secondary keys, both 16 byte AES keys. The store file was written once,
+0.28 seconds after the first sync cache file appeared, and never rewritten by later syncs.
 
 `BowieApi.fetchKey` exists in the code but has no live call site in 5.12.1. It is dead
 code, or a fallback that never runs. Do not plan around it.

@@ -111,9 +111,12 @@ Seven dumps, 142 KB of ciphertext, and a tool that keeps the method honest
 So the ciphertext is opaque, and so it should be. The point of the tool is that the moment a
 candidate key exists, the answer takes seconds instead of an afternoon.
 
-The most promising candidate is not a guess. The app keeps its keys in a store indexed by key
-id, and the mobile data key is only one entry. If the envelope key is another entry in the same
-store, then a rooted phone hands us both at once, and only the transport key was tested so far.
+The most promising candidate is now closed. The app's key store was dumped from a rooted
+phone: it holds exactly two entries, the device record's primary and secondary keys, both
+16 byte AES keys. Both were tested with the tool against the plain dump and the `t=app`,
+`t=pair`, `t=configSync` and `t=dksync` dumps, in ECB, CBC and CTR modes. No hit on any
+body. The envelope key is not in the app's store. What is left is the firmware image or a
+decoded backend reply caught in the app.
 
 ## Practical conclusion
 

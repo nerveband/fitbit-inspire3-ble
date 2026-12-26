@@ -147,6 +147,21 @@ tracker's view of the peer, and a peer that fails a MAC check may be demoted to 
 test would be: connect with the correct key once, then with a wrong key, and watch which
 identity comes back each time.
 
+## 10. Wrong key test: the demotion is real
+
+**Done.** Connected with the correct key (identity `MD-`, session opened), then once with a
+wrong 16 byte key under the same key id. The tracker offered the `MD-` identity, the reader
+answered, the handshake failed. The next connect from the same Mac was offered `BOOTSTRAP`.
+
+**Result.** Answering `BOOTSTRAP` with the public key opened a session (`4.01` on live
+resources, as documented). The tracker kept offering `BOOTSTRAP` across several successful
+bootstrap sessions and several minutes; it did not revert on its own in that window.
+
+**Proved.** A failed mobile data handshake demotes that peer to bootstrap. This explains the
+mixed identities in earlier runs, and it is an operational hazard: one wrong key attempt can
+knock a working binding out of mobile data mode. What restores the `MD-` offer is open
+([9-open-questions.md](9-open-questions.md)).
+
 ## Summary
 
 | Attempt | Time cost | Ceiling reached |

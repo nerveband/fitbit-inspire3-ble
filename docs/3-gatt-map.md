@@ -62,16 +62,25 @@ The only service that matters for data.
 Write without response means no per packet ACK at the ATT level. GattLink supplies the
 reliability instead, which is why its ACK logic exists.
 
-## `AC2F0045-8182-4BE5-91E0-2992E6B40EBB`, unidentified
+## `AC2F0045-8182-4BE5-91E0-2992E6B40EBB`, GATT database cache
 
-| Characteristic | Props |
-|---|---|
-| `AC2F0145` | `0x02` read |
-| `AC2F2745` | `0x08` write |
+**Identified from the app, 5.14.1.** `GattCacheService` (server) and
+`GattDatabaseConfirmationService` (client) both use this UUID. The server adds an
+`EphemeralCharacteristicPointer` and an `EphemeralCharacteristic`. The macOS transport reads
+the pointer on connect, then fetches the ephemeral value pages. This is the standard GATT
+database confirmation pattern: a bonded peer confirms the peer's GATT layout without a full
+service discovery. It carries no health data.
 
-Purpose unknown. It is not the sync path: no traffic appears on it during a sync.
+| Characteristic | Props | Role |
+|---|---|---|
+| `AC2F0145` | `0x02` read | pointer into the cache |
+| `AC2F2745` | `0x08` write | ephemeral value, fetched by the peer |
 
-## `4EEE1C00-4133-479B-8663-02C84BDC14BE`, unidentified
+Measured on the Inspire 3: reading `AC2F0145` returns the 16 byte UUID
+`ac2f2745-8182-4be5-91e0-2992e6b40ebb`, so the pointer names the characteristic that holds the
+ephemeral cache value. Confirms the role.
+
+## `4EEE1C00-4133-479B-8663-02C84BDC14BE`, firmware internal
 
 Seven characteristics with mixed properties. Listed so nobody has to rediscover them.
 
@@ -85,7 +94,15 @@ Seven characteristics with mixed properties. Listed so nobody has to rediscover 
 | `4EEE1C06` | `0x1a` |
 | `4EEE1C07` | `0x2a` |
 
-A plausible guess is a debug or log channel, but nothing confirms it. Do not build on it.
+Narrowed: every `UUID.fromString` literal in the 5.14.1 app was enumerated and none matches
+this service. No traffic during an Android sync capture, and a public web search found no
+identification. The app's own service set is `FD62`, `ABBAFF00`, `ABBAFC00`, `ABBAFD00`,
+`AC2F0045` and the standards. Most likely a firmware internal or legacy channel. Do not
+build on it.
+
+Measured values on an unencrypted Mac connection: `4EEE1C06` and `4EEE1C07` read `00`,
+while `4EEE1C03` (read property set) fails with an ATT error. Nothing is pushy on the
+notify or indicate characteristics at rest.
 
 ## Handles versus UUIDs
 
