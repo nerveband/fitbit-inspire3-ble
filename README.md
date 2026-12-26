@@ -85,16 +85,29 @@ for the same reason. Public work reached the same conclusion; see
 | [docs/13-apps-and-custom-firmware.md](docs/13-apps-and-custom-firmware.md) | apps, clock faces, sideloading and custom firmware: what is and is not possible |
 | [docs/14-no-root-options.md](docs/14-no-root-options.md) | every rootless shortcut, tested, and why none yields the key |
 | [docs/15-health-connect.md](docs/15-health-connect.md) | Health Connect measured, and what it can realistically give |
+| [docs/16-phone-data-store.md](docs/16-phone-data-store.md) | the decoded store on the phone: cca-storage schema, type map, sleep payloads, exporter |
+| [docs/17-coap-surface.md](docs/17-coap-surface.md) | every CoAP path measured from a bonded Mac, with sizes and error bodies |
+| [docs/18-multi-host-and-live.md](docs/18-multi-host-and-live.md) | bonded hosts and the one live link, switching procedure, the Mac live pipeline |
 | [NEXT-STEPS.md](NEXT-STEPS.md) | state of the work, open threads, commands to resume |
 | [tools/](tools/) | pklg parser, session decoder, CoreBluetooth probes, key extractor, dump key tester |
 
 ## If you only want the practical answer
 
-The Inspire 3 can hand out heart rate once per second, but only to a client holding the
-device key. A standard BLE heart rate overlay cannot use it, because the tracker does not
-expose the standard Heart Rate service (`180D`). For a live overlay, use a chest strap or
-a watch that broadcasts `180D`. For history and intraday minutes, the Google Health API
-is fine.
+The Inspire 3 speaks GoldenGate over BLE, and everything lives behind a per device DTLS
+pre shared key. With that key, which a rooted phone hands over in an afternoon, a Mac can
+do everything the phone app does:
+
+| Goal | How | Status |
+|---|---|---|
+| Live heart rate once per second | bond the Mac, `GET /liveactivity` | working, hours of stable 1 Hz readings |
+| Steps, distance, calories live | the same protobuf, fields 2 to 6 | working |
+| Sleep with stage times, history, daily scores | read `cca-storage` off the rooted phone | working, one exporter included |
+| The tracker's encrypted archive | needs the second, unpublished envelope key | open, and not needed for the above |
+| Multiple bonded hosts | the tracker keeps every bond, but one live link at a time | working, see [docs/18](docs/18-multi-host-and-live.md) |
+
+The tracker does not expose the standard Heart Rate service (`180D`), so nothing that only
+speaks standard BLE can read it. The key is the whole game, and the phone keeps it in a
+plain file.
 
 ## Licence
 

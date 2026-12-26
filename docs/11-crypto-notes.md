@@ -27,6 +27,13 @@ with a block-aligned body.
 Separately, airLocal confirmed the envelope does **not** decrypt with the mobile data key. So
 it is a second key, not the transport credential.
 
+Measured later on this device, five dump variants over one bonded session: plain
+`/sync/dump` returned 10661 bytes (21 prefix plus 10640, a multiple of 16), and the
+`t=app`, `t=pair` and `t=configSync` variants returned 645, 181 and 869 bytes with the same
+`03 04 00 00 02` lead. `t=dksync` is the exception: 7730 bytes starting `05 04 00 00 02`
+and not block aligned, so it is likely a different container. Full table in
+[17-coap-surface.md](17-coap-surface.md).
+
 ## Why "breakable" is the wrong frame
 
 | Attack | Verdict |
@@ -76,14 +83,17 @@ Follow the data and the interesting boundary is obvious:
 | Tracker flash | inside the device | yes |
 | Tracker to phone over DTLS | the air | no, encrypted once by the tracker, then again by DTLS |
 | CoAP body on the phone | app memory | no, still the tracker's envelope |
+| `cache/sync-<ts>.bin` on the phone | app cache | no. Measured: these files start with the same `03 04 00 00 02` envelope as the wire body. They are the tracker's dumps cached before upload, not decoded replies |
 | Upload to the backend | internet, TLS | no |
 | Backend decode | Google servers | yes |
-| Backend reply, cached as `cache/sync-*.bin` | phone storage | **yes** |
+| Backend reply, stored by the app | phone storage | **yes**, in the `cca-storage` SQLite database |
 
-So the plaintext does reach the phone, but only after the backend has decoded it. That is
-the place to look, and it needs a real sync with a real account, plus a hook on the response
-path. airLocal's own notes list this as remaining research, so it is not done in public
-either.
+So the plaintext does reach the phone, but only after the backend has decoded it, and the
+app keeps it in `databases/accounts/<n>/cca-storage`. Measured on a real device: 10 nights
+of sleep with per stage times, heart rate rollups, steps and daily scores, all in plain
+SQLite. That store is documented and exported in [16-phone-data-store.md](16-phone-data-store.md).
+The chase is over for anyone with a rooted phone: no hook is needed, just the database
+file.
 
 ## What was actually tried on the real bytes
 
@@ -110,7 +120,7 @@ store, then a rooted phone hands us both at once, and only the transport key was
 | Goal | Route |
 |---|---|
 | Live data at 1 Hz | solved. DTLS key, then `GET /liveactivity` on a Mac |
-| Historical data, own account | hook the app where decoded backend responses land |
+| Historical data, own account | read `cca-storage` off a rooted phone, see [16-phone-data-store.md](16-phone-data-store.md) |
 | Historical data, no backend | needs the envelope key, which nobody has published |
 | Break the envelope by force | not a thing |
 

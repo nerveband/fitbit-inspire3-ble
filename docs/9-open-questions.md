@@ -110,6 +110,28 @@ ciphertext unless it catches a decoded backend reply. That leaves two candidates
 in the app's key store, which only a rooted phone can read, or the firmware image. Both need the
 app on an instrumented device.
 
+**Largely closed for the practical case.** Measured: the decoded plaintext already sits in the
+app's `cca-storage` SQLite database, no hook needed. Sleep with per stage times, heart rate
+rollups, steps and daily scores, exported by one tool. See [16-phone-data-store.md](16-phone-data-store.md).
+What remains open is only the ciphertext itself: nobody has published the envelope key.
+
+## 10. Why does `sync/dump?t=primary` return 4.02?
+
+**Why it matters.** Primary and sensor-compressed dumps are where the tracker keeps data the
+regular archive may not hold, and the app always adds a second `event=` query option that a
+bare request lacks.
+
+**Evidence that exists.** Measured: both `t=primary` and `t=sc` return 4.02 with a 26 byte
+`gg.proto.errordetails` body carrying code 246, while `t=app`, `t=pair`, `t=dksync` and
+`t=configSync` return encrypted dumps. The app adds `event=` alongside `t=`
+(`CoapMegadumpDeviceResource.java:119`), built as `"MOBILE_" + label`
+(`qgb.java:445`). Meanwhile `sync/status` reports an outstanding background full sync.
+Full table in [17-coap-surface.md](17-coap-surface.md).
+
+**What would settle it.** Send the dump request with both options, for example
+`sync/dump?t=primary&event=MOBILE_...`, or a POST carrying a `SyncRequest` protobuf body.
+Needs a small reader change: the sweep path parser does not send a second query option today.
+
 ## How to record an answer
 
 When one of these gets resolved, put the measurement in the doc that covers the area, add the
