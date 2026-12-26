@@ -117,20 +117,16 @@ What remains open is only the ciphertext itself: nobody has published the envelo
 
 ## 10. Why does `sync/dump?t=primary` return 4.02?
 
-**Why it matters.** Primary and sensor-compressed dumps are where the tracker keeps data the
-regular archive may not hold, and the app always adds a second `event=` query option that a
-bare request lacks.
+**Closed: the option value is refused on this firmware.** Measured. The reader was changed
+to send multiple query options, and `t=primary` and `t=sc` still returned 4.02 with the same
+26 byte error body, across seven `event=` labels (with and without the app's `req=<uuid>`
+option). The controls worked: `t=app` and `t=dksync` returned dumps with the same extra
+options attached. The app treats 4.00 and 4.01 as a cue to retry plain `/sync/dump`, not
+4.02, so it would see the same refusal. Likely these dump classes are not implemented on
+the Inspire 3 firmware. Full table in [17-coap-surface.md](17-coap-surface.md).
 
-**Evidence that exists.** Measured: both `t=primary` and `t=sc` return 4.02 with a 26 byte
-`gg.proto.errordetails` body carrying code 246, while `t=app`, `t=pair`, `t=dksync` and
-`t=configSync` return encrypted dumps. The app adds `event=` alongside `t=`
-(`CoapMegadumpDeviceResource.java:119`), built as `"MOBILE_" + label`
-(`qgb.java:445`). Meanwhile `sync/status` reports an outstanding background full sync.
-Full table in [17-coap-surface.md](17-coap-surface.md).
-
-**What would settle it.** Send the dump request with both options, for example
-`sync/dump?t=primary&event=MOBILE_...`, or a POST carrying a `SyncRequest` protobuf body.
-Needs a small reader change: the sweep path parser does not send a second query option today.
+**What would still settle the error number.** A name for GoldenGate error 246 in firmware
+strings, or a second product where `t=primary` succeeds.
 
 ## How to record an answer
 

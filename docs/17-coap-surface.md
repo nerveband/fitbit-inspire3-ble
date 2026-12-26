@@ -48,35 +48,76 @@ Both 4.02 replies carry the same 26 byte protobuf:
 ```
 
 Field 1 is the type name `gg.proto.errordetails`, field 2 is varint 246. So the refusal
-is a structured GoldenGate error, not a generic CoAP rejection. What 246 means is **open**:
-it is not named in the decompiled app.
+is a structured GoldenGate error, not a generic CoAP rejection. The number 246 is not named
+in the decompiled app; given the 4.02 code and the option experiments below, it most likely
+means "unsupported sync type" (**likely**, not confirmed).
 
 ## Why `t=primary` and `t=sc` are refused
 
-The app never sends those bare queries. `CoapMegadumpDeviceResource.java` lines 116 and
-119 add both the type option and an `event=` option:
+The app adds more than one query option to a megadump request
+(`CoapMegadumpDeviceResource.java:116` to `124`):
 
 ```java
-builder.addUriQueryOption(new UriQueryOption(pooVar.value));
-builder.addUriQueryOption(new UriQueryOption("event=".concat(syncRequest.getEventType())));
+outgoingRequestBuilder.option(new UriQueryOption(pooVar.value));
+outgoingRequestBuilder.option(new UriQueryOption("event=".concat(String.valueOf(syncRequest.getEventType()))));
+outgoingRequestBuilder.option(new UriQueryOption("req=".concat(uuid.toString())));
 ```
 
-and the sync request builder sets that string from a prefix plus a caller label
-(`qgb.java:445`, `qbn.java:475`):
+The event string is built as `"MOBILE_" + label` (`qgb.java:445`, `qbn.java:475`). The
+reader was changed to split a query on `&` into one CoAP URI_QUERY option per part, and
+the following were then sent in one bonded session. **Measured:**
 
-```java
-builder.setEventType("MOBILE_".concat(str));
-```
+| Path | Code | Body |
+|---|---|---|
+| `sync/dump?t=primary` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_USER_INITIATED` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_TODAY_APP_LOAD` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_GLOBAL_PERIODIC` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_DATA_FLOW_FETCH_REQUEST` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_TIME_ZONE_CHANGED` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_DAILY_SLEEP` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_USER_INITIATED&req=<uuid>` | 4.02 | 26 |
+| `sync/dump?t=primary&event=MOBILE_TODAY_APP_LOAD&req=<uuid>` | 4.02 | 26 |
+| `sync/dump?t=primary&req=<uuid>` | 4.02 | 26 |
+| `sync/dump?t=primary&event=WEAR_DAILY_SLEEP&req=<uuid>` | 4.02 | 26 |
+| `sync/dump?t=primary&event=WEAR_TODAY_SYNC_BUTTON&req=<uuid>` | 4.02 | 26 |
+| `sync/dump?t=sc` | 4.02 | 26 |
+| `sync/dump?t=sc&event=MOBILE_USER_INITIATED` | 4.02 | 26 |
+| `sync/dump?t=sc&event=MOBILE_DAILY_SLEEP` | 4.02 | 26 |
+| `sync/dump?t=sc&event=MOBILE_` | 4.02 | 26 |
+| `sync/dump?t=sc&event=MOBILE_USER_INITIATED&req=<uuid>` | 4.02 | 26 |
+| `sync/dump?t=app&event=MOBILE_USER_INITIATED&req=<uuid>` | 2.05 | 629 |
+| `sync/dump?t=app&req=<uuid>` | 2.05 | 629 |
+| `sync/dump?t=dksync&event=MOBILE_X&req=<uuid>` | 2.05 | 16994 |
 
-The protobuf `SyncRequest` has an `eventType` string field and a `EventType` enum
-(`WEAR_MOBILE_REQUEST = 10`, `WEAR_DAILY_SLEEP = 11`, and so on), but the wire value the
-tracker sees is the string option. So the next test is a dump request with both options,
-for example `sync/dump?t=primary&event=MOBILE_...`, and a `POST` variant carrying a
-`SyncRequest` body. The reader does not send query options yet; **open**.
+The controls prove the extra options are parsed and accepted: `t=app` still returns a dump
+with both options attached, and `t=dksync` returns a dump with them too. Only `t=primary`
+and `t=sc` are refused, and the refusal does not change with any event label or with
+`req=`.
+
+**Conclusion (measured, likely cause):** on this Inspire 3 firmware, the tracker does not
+accept the `t=primary` or `t=sc` option values, so those dump classes are unavailable to a
+bonded client. The app itself treats 4.00 (Bad Request) and 4.01 (Unauthorized) as a cue to
+retry a plain `/sync/dump`, but not 4.02 (Bad Option), so it would see the same refusal.
+The likely reading is that primary and sensor-compressed dumps belong to other products or
+firmware, not this one.
+
+**Correction from the first pass:** the earlier idea that a missing `event=` explained the
+4.02 is disproved. The error is specific to the option value.
+
+## The dksync dump grew between sessions
+
+**Measured:** the same `t=dksync` request returned 7730 bytes in the first sweep and 16994
+bytes about fifteen minutes later, with the same leading bytes (`05 04 00 00 02`, then a
+counter byte that changed from `36` to `40`, then `35 2e 52` and the device bytes). The
+`t=app` dump moved from 645 to 629 bytes in the same window. So both dumps change as the
+tracker accumulates data, which fits cached sync payloads waiting for upload. The `05`
+lead byte and the lack of block alignment still set dksync apart from the `03` envelope.
 
 One clue that primary data is pending: `sync/status` reports
 `background.full.outstanding = true`, and `sync/config` reports full sync enabled every
-900 seconds. The tracker believes it has primary data waiting to go.
+900 seconds. That state did not make `t=primary` acceptable.
 
 ## Envelopes seen in the sweep
 
@@ -134,6 +175,17 @@ open -n -W --stdout /tmp/sweep.out --stderr /tmp/sweep.err \
 The reader prints `Saved 0 bytes` before the sweep finishes; check the file size after.
 Segment the capture by the body sizes in the table above (the two 26 byte errors come
 before the 2.05 bodies).
+
+Query strings with `&` are split into one CoAP URI_QUERY option per part, which is how the
+`event=` and `req=` tests were sent. The same works in single path mode:
+
+```
+--type raw --path 'sync/dump?t=app'
+--type raw --path 'sync/dump?t=primary&event=MOBILE_USER_INITIATED&req=<uuid>'
+```
+
+Before this change the reader sent the whole `a=1&b=2` string as one option and `--path`
+did not split `?` at all, so a path with a query came back 4.04.
 
 ## Related
 

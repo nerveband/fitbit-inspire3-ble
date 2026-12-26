@@ -54,7 +54,9 @@ open -n -W --stdout <out> --stderr <err> \
 Reader modes: `scan`, `pair`, `read`, `watch`. Read types: `primary`, `sensor`, `live`,
 `discovery`, `status`, `outbox`, `sweep`, `raw`. `--path` takes one path,
 `--paths` a comma list for sweeps, and a `PUT:`/`POST:`/`DELETE:`/`GET:` prefix picks the
-method (GET by default).
+method (GET by default). A query string with `&` is split into one CoAP URI_QUERY option
+per part, so `--path 'sync/dump?t=primary&event=MOBILE_X&req=<uuid>'` sends all three
+options.
 
 ## Stability
 

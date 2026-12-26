@@ -24,20 +24,17 @@ Last confirmed state, December 2026. Repo `nerveband/fitbit-inspire3-ble`, branc
 One sentence: live data is solved on the Mac, history is solved through the phone's own
 database, and the only things left are a CoAP query variant and optional nice to haves.
 
-## Thread 1: `sync/dump?t=primary` and `t=sc` (open)
+## Thread 1: `sync/dump?t=primary` and `t=sc` (closed)
 
-The app sends `event=` alongside `t=` on megadump requests
-(`CoapMegadumpDeviceResource.java:119`), built as `"MOBILE_" + label` (`qgb.java:445`).
-A bare `t=primary` returns 4.02 with a 26 byte `gg.proto.errordetails` body, code 246.
-Meanwhile `sync/status` reports `background.full.outstanding = true`.
+The reader now splits `&`-separated queries into one CoAP URI_QUERY option per part, so the
+app's full option set (`t=`, `event=`, `req=`) can be sent. Tested in one bonded session:
+`t=primary` and `t=sc` still return 4.02 (Bad Option) with error code 246 across seven
+`event=` labels and with a UUID `req=`, while `t=app` and `t=dksync` return dumps with the
+same options attached. Conclusion: the option value is refused on this firmware, and these
+dump classes are not available to a bonded Mac. See `docs/17`.
 
-1. Add second query option support to the reader's sweep path parser, or a POST mode that
-   sends a `SyncRequest` protobuf body (`eventType` string field 1).
-2. Try `sync/dump?t=primary&event=MOBILE_<label>` and `sync/dump?t=sc&event=MOBILE_<label>`.
-3. Capture whatever comes back and compare with the `t=app` dump envelope.
-
-**What it would buy:** likely more of the same ciphertext, since the dump envelope key is
-not published. Treat as protocol completeness, not a data unlock.
+**What it would buy if another product accepts it:** likely more of the same ciphertext,
+since the dump envelope key is not published. Not a data unlock.
 
 ## Thread 2: live feed operations (routine)
 
@@ -134,5 +131,5 @@ uv tool run --from cmake==3.31.6 cmake --build standalone/build --target fitbit-
 |---|---|
 | live local data | done: Mac bonds, `watch` records 1 Hz heart rate phone free |
 | history on the Mac | done: `export_phone_data.py` writes sleep stages, HR rollups, daily scores |
-| full CoAP surface | `t=primary` and `t=sc` answer with dumps instead of 4.02 |
+| full CoAP surface | done: `t=primary` and `t=sc` measured 4.02 on this firmware, `docs/17` |
 | archive plaintext | optional: a key candidate scores a hit in `try_dump_key.py` |
