@@ -159,8 +159,12 @@ bootstrap sessions and several minutes; it did not revert on its own in that win
 
 **Proved.** A failed mobile data handshake demotes that peer to bootstrap. This explains the
 mixed identities in earlier runs, and it is an operational hazard: one wrong key attempt can
-knock a working binding out of mobile data mode. What restores the `MD-` offer is open
-([9-open-questions.md](9-open-questions.md)).
+knock a working binding out of mobile data mode.
+
+**Recovery measured.** A sync from another bonded host resets the demotion. The paired
+iPhone ran a Google Health sync, its Bluetooth was turned off, the tracker was tapped to
+wake, and the next Mac connect offered `MD-` again with DTLS verified. See
+[9-open-questions.md](9-open-questions.md) item 8.
 
 ## Summary
 

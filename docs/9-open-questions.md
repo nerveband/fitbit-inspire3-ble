@@ -119,9 +119,15 @@ answered the offered `MD-` key id with a wrong 16 byte key. The next connect fro
 Mac was offered `BOOTSTRAP`. Answering `BOOTSTRAP` with the public key opened a session
 (only `/sync/dump` allowed, `4.01` on `/sync/status`). The tracker kept offering `BOOTSTRAP`
 across several successful bootstrap sessions and several minutes; it did not revert on its
-own in that window. What restores the mobile data offer (phone sync, timer, tracker reboot)
-is still open. Operational rule: do not test a wrong key against a live binding, because it
-demotes the peer.
+own in that window.
+
+**Recovery measured.** The demotion is not permanent. A sync from another bonded host
+resets it: the paired iPhone ran a Google Health sync, its Bluetooth was turned off, the
+tracker was tapped to wake, and the next Mac connect was offered `MD-<key id>-<expiry>`
+again, with DTLS verified and `/sync/status` answering. The phone or iPhone sync is the
+restore path. A tracker restart is untested but likely works the same way. Operational
+rule: do not test a wrong key against a live binding, because it demotes the peer until
+another host syncs or the tracker restarts.
 
 **Code.** `StackPeer.java:863` checks the PSK identity after the handshake. For `BOOTSTRAP`
 and `hello` it does not install the CoAP `GROUP_0` filter, which matches the measured split:

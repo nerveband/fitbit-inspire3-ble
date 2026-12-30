@@ -30,7 +30,13 @@ Close the app or turn the phone's Bluetooth off to get the link back.
 
 **Measured failure mode:** connecting while another host holds the link does not error.
 The Mac's scan just sees no tracker. The 30 second wait after a disconnect is the fix for
-almost every "tracker disappeared" moment.
+almost every "tracker disappeared" moment. If the tracker stays silent for minutes, tap
+the screen to wake it, since heavy connect cycles put it in a low power state.
+
+**Demoted peer:** after a failed mobile data handshake the tracker offers `BOOTSTRAP` to
+that peer and not `MD-` (see [9-open-questions.md](9-open-questions.md) item 8). A sync
+from another bonded host resets it: measured with the paired iPhone, after which the next
+Mac connect was offered `MD-` again.
 
 ## The Mac pipeline
 

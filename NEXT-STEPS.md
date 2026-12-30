@@ -22,9 +22,8 @@ Last confirmed state, December 2026. Repo `nerveband/fitbit-inspire3-ble`, branc
 | Health Connect | measured, `docs/15` |
 
 One sentence: live data is solved on the Mac, history is solved through the phone's own
-database, the CoAP surface and the key store are fully swept, and what is left is one
-operational question (how a peer gets back into mobile data mode after a demotion) plus
-optional nice to haves.
+database, the CoAP surface and the key store are fully swept, demotion recovery is measured
+(a sync from another bonded host), and what is left are optional nice to haves.
 
 ## Thread 1: `sync/dump?t=primary` and `t=sc` (closed)
 
@@ -87,17 +86,13 @@ The iPhone is bonded. Whether its Google Health app can take the live link after
 has bonded was never tested. The user turned iPhone Bluetooth off by choice; ask before
 changing it. Do not factory reset or unpair the Inspire 3, since that rotates the key.
 
-## Thread 6: bootstrap demotion recovery (open, needs the user)
+## Thread 6: bootstrap demotion recovery (measured, closed)
 
-Measured December 2026: a wrong key test demoted the Mac. The tracker then offered
-`BOOTSTRAP` on every connect for over ten minutes, across several successful bootstrap
-sessions, and did not revert on its own. A bootstrap session can still pull the encrypted
-archive, but the 1 Hz live feed needs the mobile data key, so the live feed is down until
-the `MD-` offer comes back.
-
-What restores it is untested. Candidates, in order of likelihood: a sync from the paired
-phone (turn Android Bluetooth on and let Google Health connect), a tracker restart, or a
-long timeout. The first two need the user, so ask. Do not unpair or factory reset.
+Measured December 2026: a wrong key test demoted the Mac to `BOOTSTRAP`, and the tracker
+did not revert on its own for over twenty minutes. Recovery measured: the paired iPhone ran
+a Google Health sync, its Bluetooth was turned off, the tracker was tapped to wake, and the
+next Mac connect offered `MD-<key id>-<expiry>` again with DTLS verified. A sync from any
+bonded host restores the peer's mobile data offer. Do not unpair or factory reset.
 
 ## Gotchas that cost time
 

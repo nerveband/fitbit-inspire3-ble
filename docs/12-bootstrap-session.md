@@ -212,9 +212,10 @@ it back. Batch requests into one session, which is why the sweep mode exists.
 `BOOTSTRAP` in others. Measured rule: one failed mobile data handshake (the peer answered
 the offered key id with a wrong key) demoted that peer, and the next connect from it was
 offered `BOOTSTRAP`. Answering with the public key opened a session, and the demotion held
-across several successful bootstrap sessions and several minutes. What restores the mobile
-data offer is still open, listed in [9-open-questions.md](9-open-questions.md). Do not test
-a wrong key against a live binding.
+across several successful bootstrap sessions and several minutes. A sync from another
+bonded host (the paired iPhone) restored the `MD-` offer; the tracker was tapped to wake
+first. Do not test a wrong key against a live binding. Details in
+[9-open-questions.md](9-open-questions.md) item 8.
 
 ## Reproducing it
 
