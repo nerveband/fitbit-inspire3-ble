@@ -126,6 +126,11 @@ git -c credential.helper='!gh auth git-credential' push https://github.com/nerve
 | phone app data copy | `/tmp/fitbit-phone-data/`, mode 700, contains personal health data |
 | decompiled app 5.14.1 | `/tmp/fitbit514/sources` |
 | test phone | Pixel 2 XL `712KPSL1191438`, LineageOS 22.2, rooted, `adb -d` |
+| treadmill HUD consumer | `~/merach-t19-bridge/hud`, shows live bpm and heart rate zones |
+
+Scheduled check: the current mobile data key's expiry suffix decodes to 2027-02-02T16:56:58Z.
+On that date connect the Mac and see whether the tracker still offers the same identity and
+accepts the handshake (docs/9 item 7).
 
 Rebuild the reader after editing it:
 

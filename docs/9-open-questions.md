@@ -105,6 +105,12 @@ field. The tracker generates the identity suffix. Nothing in the phone app check
 **What would settle it.** Wait for the expiry instant, or set the tracker clock past it. The
 second is a state change on the live tracker and was not risked.
 
+**Scheduled test.** The current binding's expiry suffix decodes to 2027-02-02T16:56:58Z.
+On that date, connect the Mac and check whether the tracker still offers the same
+`MD-<key id>-<expiry>` identity and whether the handshake and `/sync/status` still work.
+If the offer changes to `BOOTSTRAP` or the handshake fails, the tracker enforces the suffix
+and the Mac will need a fresh sync from the phone to provision a new key.
+
 ## 8. Does the bootstrap session carry the key in any encoded form?
 
 **Closed, with a twist.** Measured on this device. DTLS completes with the **public** bootstrap
