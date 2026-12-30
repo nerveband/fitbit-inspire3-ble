@@ -48,6 +48,11 @@ Three pieces in the airLocal repo, all running without a phone in the room:
 | feed | `standalone/live_feed.py` | owns the tracker connection, polls `liveactivity` at 1 Hz, writes JSONL captures and feeds the dashboard |
 | dashboard | `dashboard/health.py` | HTTP API on port 8767, merges live samples with the stream buffer |
 
+The feed also has `--json` (one JSON sample per line on stdout), `--parent-pid` (exit when
+the parent app dies) and a clean reader shutdown on SIGTERM. The Merach Treadmill HUD app
+(`~/merach-t19-bridge`, Settings > Heart) uses those to run the feed as its child and show
+a HEART tile, so only one feed should be started at a time.
+
 Launch shape that works (macOS TCC requires LaunchServices, not a bare exec):
 
 ```
